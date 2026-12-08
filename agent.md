@@ -78,6 +78,8 @@ User registration, JWT roles, feedback table, multi-service infra, multilingual 
 - [x] Scaffold + `models/rules.py` + `engine/evaluator.py` + boundary tests
 - [x] Engine hardening (`derive.py`, `versioning.py`) + `rules_io.py` + `SourceDoc` / `register_source.py`
 - [x] Evaluation service (`service.py`) + FastAPI (`api/main.py`) + API tests
+- [x] Milestone 5: counterfactual explanations and missing-field reporting
+- [x] Milestone 6: cached Groq JSON client and guarded opt-in explanations
 - [ ] Download PM-KISAN + PMEGP docs, log in `data/sources.json`
 - [x] Gold rules for first scheme (`rules/gold/pm_kisan.json`) + `manual_review_if`
 (Update this section after each milestone.)

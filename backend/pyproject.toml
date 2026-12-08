@@ -21,6 +21,9 @@ dev = [
     "ruff==0.17.6",
     "httpx==0.29.0",
 ]
+llm = [
+    "groq==0.31.0",
+]
 ml = [
     "torch==2.15.0",
     "sentence-transformers==6.3.0",

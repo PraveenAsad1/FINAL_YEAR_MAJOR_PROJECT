@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -157,3 +158,33 @@ def test_api_invalid_input_returns_422_without_traceback(tmp_path: Path) -> None
         assert body["detail"] == "Invalid request payload."
         assert isinstance(body["errors"], list)
         assert "Traceback" not in resp.text
+
+
+def test_explanation_query_is_opt_in_and_attached_when_requested(
+    tmp_path: Path,
+    monkeypatch: Any,
+) -> None:
+    _write_published_rule(
+        tmp_path,
+        "scheme.json",
+        scheme_id="SCHEME-A",
+        scheme_name="Scheme Alpha",
+        policy_version="2025.1",
+        effective_from="2025-01-01",
+    )
+    monkeypatch.setattr(
+        "app.service.explain_result",
+        lambda _result: {
+            "summary": "Template explanation.",
+            "criteria": [{"field": "age", "text": "The criterion passed."}],
+            "source": "template",
+        },
+    )
+    payload = {"scheme_id": "SCHEME-A", "profile": {"age": 25}}
+
+    with TestClient(create_app(rules_dir=tmp_path)) as client:
+        default = client.post("/evaluate", json=payload)
+        enabled = client.post("/evaluate?explain=true", json=payload)
+
+    assert "explanation" not in default.json()["results"][0]
+    assert enabled.json()["results"][0]["explanation"]["summary"] == "Template explanation."

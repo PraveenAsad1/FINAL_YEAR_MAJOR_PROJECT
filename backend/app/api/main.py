@@ -73,6 +73,21 @@ class CounterfactualModel(BaseModel):
     note: str
 
 
+class ExplanationCriterionModel(BaseModel):
+    """One trace-aligned criterion explanation."""
+
+    field: str
+    text: str
+
+
+class ExplanationModel(BaseModel):
+    """Constrained explanation of an engine decision."""
+
+    summary: str
+    criteria: list[ExplanationCriterionModel]
+    source: str
+
+
 class EvaluateResultModel(BaseModel):
     """Evaluation output for a single scheme."""
 
@@ -90,6 +105,7 @@ class EvaluateResultModel(BaseModel):
     manual_review_trace: list[TraceEntryModel] = Field(default_factory=list)
     counterfactuals: list[CounterfactualModel] = Field(default_factory=list)
     missing_fields: list[str] = Field(default_factory=list)
+    explanation: ExplanationModel | None = None
 
 
 class EvaluateResponse(BaseModel):
@@ -173,13 +189,32 @@ def create_app(rules_dir: Path | None = None) -> FastAPI:
             )
         return summaries
 
-    @application.post("/evaluate", response_model=EvaluateResponse)
-    def post_evaluate(body: EvaluateRequest, request: Request) -> EvaluateResponse:
+    @application.post(
+        "/evaluate",
+        response_model=EvaluateResponse,
+        response_model_exclude_unset=True,
+    )
+    def post_evaluate(
+        body: EvaluateRequest,
+        request: Request,
+        explain: bool = False,
+    ) -> EvaluateResponse:
         rules: list[Rule] = getattr(request.app.state, "rules", [])
         if body.scheme_id is not None:
-            raw_results = [evaluate(rules, body.scheme_id, body.profile)]
+            raw_results = [
+                evaluate(
+                    rules,
+                    body.scheme_id,
+                    body.profile,
+                    include_explanation=explain,
+                )
+            ]
         else:
-            raw_results = evaluate_all(rules, body.profile)
+            raw_results = evaluate_all(
+                rules,
+                body.profile,
+                include_explanation=explain,
+            )
         return EvaluateResponse(
             results=[EvaluateResultModel.model_validate(item) for item in raw_results]
         )
