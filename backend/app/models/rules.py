@@ -63,5 +63,12 @@ class Rule(BaseModel):
     eligibility: Group
     exclusions: list[Leaf | Group] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def validate_effective_dates(self) -> Rule:
+        """Ensure effective_to is on or after effective_from when set."""
+        if self.effective_to is not None and self.effective_to < self.effective_from:
+            raise ValueError("effective_to must be greater than or equal to effective_from.")
+        return self
+
 
 Rule.model_rebuild()

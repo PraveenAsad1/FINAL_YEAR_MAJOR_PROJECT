@@ -76,6 +76,7 @@ User registration, JWT roles, feedback table, multi-service infra, multilingual 
 ## Current state
 - [x] Architecture and stack locked
 - [x] Scaffold + `models/rules.py` + `engine/evaluator.py` + boundary tests
+- [x] Engine hardening (`derive.py`, `versioning.py`) + `rules_io.py` + `SourceDoc` / `register_source.py`
 - [ ] Download PM-KISAN + PMEGP docs, log in `data/sources.json`
 - [ ] Gold rules for first scheme
 (Update this section after each milestone.)
@@ -91,3 +92,19 @@ User registration, JWT roles, feedback table, multi-service infra, multilingual 
 - Pin dependency versions in `backend/pyproject.toml`; avoid compilation-heavy/Linux-only packages; `torch`/`sentence-transformers` are in `[ml]` extra with CPU fallback.
 - Postgres + pgvector via `docker-compose.yml` (`pgvector/pgvector` image); app reads `DATABASE_URL` from env; no local Postgres install required.
 - CI must pass on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
+
+
+## Ponytail style (minimal code), scoped
+Apply to implementation code only. Before writing code, in order:
+1. Does this need to exist for the current milestone? If not, skip it.
+2. Already in this codebase? Reuse it.
+3. Stdlib or an existing dependency does it? Use that. No new dependency without asking.
+Then write the smallest correct version. No speculative abstractions, no wrapper classes for one use, no unused params.
+
+Ponytail NEVER overrides:
+- AGENTS invariants and the cross-platform rules
+- tests (boundary, encoding, version, contradiction cases): never cut, never thin
+- type hints and Pydantic validation at boundaries
+- source anchors, per-leaf trace, UNKNOWN handling
+
+Token economy: don't re-read unchanged files, don't restate the plan, no long summaries. Final report: files changed, test output, open questions. Max 15 lines.

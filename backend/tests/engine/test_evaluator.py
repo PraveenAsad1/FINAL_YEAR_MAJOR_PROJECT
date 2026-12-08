@@ -266,3 +266,105 @@ def test_profile_to_flat_dict_drops_none() -> None:
         "state": "AP",
         "has_other_scholarship": False,
     }
+
+
+@pytest.mark.parametrize(
+    ("field", "operator", "required", "actual_kwargs"),
+    [
+        ("has_other_scholarship", ">=", 1, {"has_other_scholarship": True}),
+        ("has_other_scholarship", "<=", 1, {"has_other_scholarship": False}),
+        ("has_other_scholarship", ">", 0, {"has_other_scholarship": True}),
+        ("has_other_scholarship", "<", 2, {"has_other_scholarship": True}),
+        ("has_other_scholarship", "==", 1, {"has_other_scholarship": True}),
+        ("has_other_scholarship", "!=", 0, {"has_other_scholarship": False}),
+        ("has_other_scholarship", "in", [1, 2], {"has_other_scholarship": True}),
+        ("has_other_scholarship", ">=", False, {"has_other_scholarship": True}),
+        ("age", "==", True, {"age": 1}),
+        ("age", ">=", False, {"age": 1}),
+    ],
+)
+def test_bool_rejected_against_numbers_and_ordering(
+    field: str,
+    operator: str,
+    required: Any,
+    actual_kwargs: dict[str, Any],
+) -> None:
+    """bool values must not satisfy numeric operators or equality against numbers."""
+    rule = _make_rule(
+        eligibility=Group(
+            logic="AND",
+            conditions=[Leaf(field=field, operator=operator, value=required)],  # type: ignore[arg-type]
+        )
+    )
+    result = decide(rule, Profile(**actual_kwargs))
+    assert result["status"] == "INSUFFICIENT_INFORMATION"
+    entry = result["eligibility_trace"][0]
+    assert entry["result"] == T.UNKNOWN
+    assert entry["note"] is not None
+    assert "mismatch" in entry["note"].lower()
+
+
+@pytest.mark.parametrize("operator", ["in", "not_in"])
+def test_in_with_string_value_is_type_mismatch(operator: str) -> None:
+    """in/not_in with a string rule value must not do substring matching."""
+    rule = _make_rule(
+        eligibility=Group(
+            logic="AND",
+            conditions=[Leaf(field="state", operator=operator, value="AP")],  # type: ignore[arg-type]
+        )
+    )
+    result = decide(rule, Profile(state="A"))
+    assert result["status"] == "INSUFFICIENT_INFORMATION"
+    entry = result["eligibility_trace"][0]
+    assert entry["result"] == T.UNKNOWN
+    assert entry["note"] is not None
+
+
+@pytest.mark.parametrize(
+    ("as_of", "expected_status", "expected_age"),
+    [
+        (date(2026, 6, 14), "INELIGIBLE", 25),
+        (date(2026, 6, 15), "ELIGIBLE", 26),
+        (date(2026, 6, 16), "ELIGIBLE", 26),
+    ],
+)
+def test_derived_age_in_evaluator(
+    as_of: date,
+    expected_status: str,
+    expected_age: int,
+) -> None:
+    """When age is omitted, compute whole-year age from date_of_birth and as_of_date."""
+    rule = _make_rule(
+        eligibility=Group(
+            logic="AND",
+            conditions=[Leaf(field="age", operator=">=", value=26)],
+        )
+    )
+    profile = Profile(date_of_birth=date(2000, 6, 15), as_of_date=as_of)
+    result = decide(rule, profile)
+    assert result["status"] == expected_status
+    entry = result["eligibility_trace"][0]
+    assert entry["actual"] == expected_age
+    assert entry["note"] is None
+
+
+def test_contradictory_age_and_dob_marks_age_unknown() -> None:
+    """Declared age differing from DOB-derived age by > 1 year yields UNKNOWN + note."""
+    rule = _make_rule(
+        eligibility=Group(
+            logic="AND",
+            conditions=[Leaf(field="age", operator=">=", value=18)],
+        )
+    )
+    profile = Profile(
+        age=30,
+        date_of_birth=date(2000, 6, 15),
+        as_of_date=date(2026, 6, 15),
+    )
+    result = decide(rule, profile)
+    assert result["status"] == "INSUFFICIENT_INFORMATION"
+    entry = result["eligibility_trace"][0]
+    assert entry["result"] == T.UNKNOWN
+    assert entry["note"] is not None
+    assert "contradictory input" in entry["note"].lower()
+

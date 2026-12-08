@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any
 
+from app.engine.derive import derive_profile_fields
 from app.models.profile import Profile
 from app.models.rules import Group, Leaf, Rule
 
@@ -75,6 +76,12 @@ def _evaluate_membership(leaf: Leaf, actual: Any) -> tuple[T, dict[str, Any]]:
 def _evaluate_comparison(leaf: Leaf, actual: Any) -> tuple[T, dict[str, Any]]:
     """Evaluate scalar comparison operators with type mismatch protection."""
     required = leaf.value
+    if leaf.operator in (">=", "<=", ">", "<") and (
+        isinstance(actual, bool) or isinstance(required, bool)
+    ):
+        note = f"Type mismatch error: numeric operator '{leaf.operator}' cannot compare bool."
+        return T.UNKNOWN, _trace_entry(leaf, actual, T.UNKNOWN, note=note)
+
     if not _is_compatible_scalar(actual, required):
         note = (
             f"Type mismatch error: cannot apply '{leaf.operator}' between "
@@ -106,8 +113,20 @@ def _evaluate_comparison(leaf: Leaf, actual: Any) -> tuple[T, dict[str, Any]]:
     return result, _trace_entry(leaf, actual, result)
 
 
-def _evaluate_leaf(leaf: Leaf, profile_data: dict[str, Any]) -> tuple[T, dict[str, Any]]:
+def _evaluate_leaf(
+    leaf: Leaf,
+    profile_data: dict[str, Any],
+    field_notes: dict[str, str],
+) -> tuple[T, dict[str, Any]]:
     """Evaluate a single Leaf predicate against flat profile values."""
+    if leaf.field in field_notes:
+        return T.UNKNOWN, _trace_entry(
+            leaf,
+            profile_data.get(leaf.field),
+            T.UNKNOWN,
+            note=field_notes[leaf.field],
+        )
+
     if leaf.field not in profile_data or profile_data[leaf.field] is None:
         return T.UNKNOWN, _trace_entry(leaf, None, T.UNKNOWN)
 
@@ -120,15 +139,18 @@ def _evaluate_leaf(leaf: Leaf, profile_data: dict[str, Any]) -> tuple[T, dict[st
 def _evaluate_node(
     node: Leaf | Group,
     profile_data: dict[str, Any],
+    field_notes: dict[str, str],
     trace: list[dict[str, Any]],
 ) -> T:
     """Recursively evaluate a Leaf or Group and append per-leaf trace entries."""
     if isinstance(node, Leaf):
-        result, entry = _evaluate_leaf(node, profile_data)
+        result, entry = _evaluate_leaf(node, profile_data, field_notes)
         trace.append(entry)
         return result
 
-    child_results = [_evaluate_node(cond, profile_data, trace) for cond in node.conditions]
+    child_results = [
+        _evaluate_node(cond, profile_data, field_notes, trace) for cond in node.conditions
+    ]
 
     if node.logic == "AND":
         if T.FAIL in child_results:
@@ -155,14 +177,17 @@ def _evaluate_node(
 
 def decide(rule: Rule, profile: Profile) -> dict[str, Any]:
     """Evaluate a Rule against a Profile and return status with per-leaf traces."""
-    profile_data = profile.to_flat_dict()
+    profile_data, field_notes = derive_profile_fields(profile)
 
     eligibility_trace: list[dict[str, Any]] = []
-    eligibility_result = _evaluate_node(rule.eligibility, profile_data, eligibility_trace)
+    eligibility_result = _evaluate_node(
+        rule.eligibility, profile_data, field_notes, eligibility_trace
+    )
 
     exclusion_trace: list[dict[str, Any]] = []
     exclusion_results = [
-        _evaluate_node(excl, profile_data, exclusion_trace) for excl in rule.exclusions
+        _evaluate_node(excl, profile_data, field_notes, exclusion_trace)
+        for excl in rule.exclusions
     ]
 
     if eligibility_result == T.FAIL or any(res == T.PASS for res in exclusion_results):

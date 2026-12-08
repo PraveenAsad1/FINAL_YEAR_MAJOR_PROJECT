@@ -49,6 +49,24 @@ def cmd_lint(_args: argparse.Namespace, extra: list[str]) -> int:
     )
 
 
+def cmd_validate_rules(_args: argparse.Namespace, _extra: list[str]) -> int:
+    """Validate rules/published (requiring source anchors) and rules/gold."""
+    from app.config import RULES_DIR
+    from app.rules_io import load_rules
+
+    try:
+        published = load_rules(RULES_DIR / "published", require_sources=True)
+        gold = load_rules(RULES_DIR / "gold", require_sources=False)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Rule validation failed: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Validated {len(published)} published rule(s) and {len(gold)} gold rule(s)."
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build CLI argument parser for dev tasks."""
     parser = argparse.ArgumentParser(description="Cross-platform dev tasks")
@@ -65,6 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     lint_p = subparsers.add_parser("lint", help="Run ruff linter")
     lint_p.set_defaults(func=cmd_lint)
+
+    validate_p = subparsers.add_parser(
+        "validate-rules",
+        help="Validate rules/published (with source anchors) and rules/gold",
+    )
+    validate_p.set_defaults(func=cmd_validate_rules)
 
     return parser
 
