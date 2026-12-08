@@ -17,6 +17,7 @@ def _make_rule(
     eligibility: Group,
     exclusions: list[Leaf | Group] | None = None,
     requires_manual_review: bool = False,
+    manual_review_if: list[Leaf | Group] | None = None,
 ) -> Rule:
     """Create a minimal valid Rule fixture for evaluator tests."""
     return Rule(
@@ -28,6 +29,7 @@ def _make_rule(
         jurisdiction="Central",
         status="active",
         requires_manual_review=requires_manual_review,
+        manual_review_if=manual_review_if or [],
         eligibility=eligibility,
         exclusions=exclusions or [],
     )
@@ -348,23 +350,68 @@ def test_derived_age_in_evaluator(
     assert entry["note"] is None
 
 
-def test_contradictory_age_and_dob_marks_age_unknown() -> None:
-    """Declared age differing from DOB-derived age by > 1 year yields UNKNOWN + note."""
+@pytest.mark.parametrize(
+    ("declared_age", "required_age", "expected_status"),
+    [
+        (30, 18, "ELIGIBLE"),
+        (17, 18, "ELIGIBLE"),
+        (30, 28, "INELIGIBLE"),
+        (25, 26, "ELIGIBLE"),
+    ],
+)
+def test_dob_wins_over_conflicting_declared_age(
+    declared_age: int,
+    required_age: int,
+    expected_status: str,
+) -> None:
+    """DOB-derived age wins over conflicting declared age and records a conflict note."""
     rule = _make_rule(
         eligibility=Group(
             logic="AND",
-            conditions=[Leaf(field="age", operator=">=", value=18)],
+            conditions=[Leaf(field="age", operator=">=", value=required_age)],
         )
     )
     profile = Profile(
-        age=30,
+        age=declared_age,
         date_of_birth=date(2000, 6, 15),
         as_of_date=date(2026, 6, 15),
     )
     result = decide(rule, profile)
-    assert result["status"] == "INSUFFICIENT_INFORMATION"
+    assert result["status"] == expected_status
     entry = result["eligibility_trace"][0]
-    assert entry["result"] == T.UNKNOWN
-    assert entry["note"] is not None
-    assert "contradictory input" in entry["note"].lower()
+    assert entry["actual"] == 26
+    assert entry["note"] == f"declared age {declared_age} conflicts with DOB-derived 26"
+
+
+@pytest.mark.parametrize(
+    ("state", "has_other_scholarship", "expected_status"),
+    [
+        ("Manipur", False, "MANUAL_REVIEW"),
+        ("Manipur", True, "INELIGIBLE"),
+        ("Andhra Pradesh", False, "ELIGIBLE"),
+    ],
+)
+def test_manual_review_if_priority(
+    state: str,
+    has_other_scholarship: bool,
+    expected_status: str,
+) -> None:
+    """manual_review_if PASS triggers MANUAL_REVIEW unless an exclusion yields INELIGIBLE."""
+    rule = _make_rule(
+        eligibility=Group(
+            logic="AND",
+            conditions=[Leaf(field="age", operator=">=", value=18)],
+        ),
+        exclusions=[Leaf(field="has_other_scholarship", operator="==", value=True)],
+        manual_review_if=[
+            Leaf(field="state", operator="in", value=["Manipur", "Nagaland", "Jharkhand"])
+        ],
+    )
+    result = decide(
+        rule,
+        Profile(age=25, state=state, has_other_scholarship=has_other_scholarship),
+    )
+    assert result["status"] == expected_status
+    assert len(result["manual_review_trace"]) == 1
+    assert result["manual_review_trace"][0]["field"] == "state"
 

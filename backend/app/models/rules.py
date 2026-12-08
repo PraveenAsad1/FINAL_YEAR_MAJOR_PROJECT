@@ -60,6 +60,7 @@ class Rule(BaseModel):
     jurisdiction: str
     status: RuleStatus
     requires_manual_review: bool = False
+    manual_review_if: list[Leaf | Group] = Field(default_factory=list)
     eligibility: Group
     exclusions: list[Leaf | Group] = Field(default_factory=list)
 

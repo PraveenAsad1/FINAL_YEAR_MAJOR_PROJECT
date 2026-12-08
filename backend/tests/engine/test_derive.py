@@ -33,17 +33,22 @@ def test_derive_profile_fields_populates_missing_age() -> None:
     assert notes == {}
 
 
-def test_derive_profile_fields_allows_one_year_tolerance() -> None:
-    """Declared age within 1 year of DOB-derived age is not flagged contradictory."""
-    profile = Profile(age=20, date_of_birth=date(2005, 1, 10), as_of_date=date(2026, 1, 10))
+def test_derive_profile_fields_matching_age_has_no_note() -> None:
+    """Declared age matching DOB-derived age produces no conflict note."""
+    profile = Profile(age=21, date_of_birth=date(2005, 1, 10), as_of_date=date(2026, 1, 10))
     data, notes = derive_profile_fields(profile)
-    assert data["age"] == 20
+    assert data["age"] == 21
     assert notes == {}
 
 
-def test_derive_profile_fields_flags_contradiction_over_one_year() -> None:
-    """Declared age differing by more than 1 year records contradictory input note."""
-    profile = Profile(age=25, date_of_birth=date(2005, 1, 10), as_of_date=date(2026, 1, 10))
-    _, notes = derive_profile_fields(profile)
-    assert "age" in notes
-    assert "contradictory input" in notes["age"].lower()
+@pytest.mark.parametrize("declared_age", [20, 25])
+def test_derive_profile_fields_dob_wins_on_any_conflict(declared_age: int) -> None:
+    """When declared age differs from DOB-derived age by any amount, DOB wins with note."""
+    profile = Profile(
+        age=declared_age,
+        date_of_birth=date(2005, 1, 10),
+        as_of_date=date(2026, 1, 10),
+    )
+    data, notes = derive_profile_fields(profile)
+    assert data["age"] == 21
+    assert notes["age"] == f"declared age {declared_age} conflicts with DOB-derived 21"

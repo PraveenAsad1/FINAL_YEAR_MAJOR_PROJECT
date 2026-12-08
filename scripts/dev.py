@@ -36,7 +36,18 @@ def cmd_test(_args: argparse.Namespace, extra: list[str]) -> int:
 def cmd_run(_args: argparse.Namespace, extra: list[str]) -> int:
     """Start the FastAPI development server via uvicorn."""
     return _run(
-        [sys.executable, "-m", "uvicorn", "app.api.main:app", "--reload", *extra],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.api.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+            "--reload",
+            *extra,
+        ],
         cwd=BACKEND_DIR,
     )
 
@@ -50,20 +61,27 @@ def cmd_lint(_args: argparse.Namespace, extra: list[str]) -> int:
 
 
 def cmd_validate_rules(_args: argparse.Namespace, _extra: list[str]) -> int:
-    """Validate rules/published (requiring source anchors) and rules/gold."""
-    from app.config import RULES_DIR
-    from app.rules_io import load_rules
+    """Validate rules/published (requiring sources + quotes) and rules/gold."""
+    from app.config import DATA_DIR, REPO_ROOT, RULES_DIR
+    from app.rules_io import load_rules, verify_rule_quotes
 
+    sources_path = DATA_DIR / "sources.json"
     try:
         published = load_rules(RULES_DIR / "published", require_sources=True)
+        verify_rule_quotes(
+            published, sources_path=sources_path, repo_root=REPO_ROOT, strict=True
+        )
         gold = load_rules(RULES_DIR / "gold", require_sources=False)
+        gold_warnings = verify_rule_quotes(
+            gold, sources_path=sources_path, repo_root=REPO_ROOT, strict=False
+        )
     except (FileNotFoundError, ValueError) as exc:
         print(f"Rule validation failed: {exc}", file=sys.stderr)
         return 1
 
-    print(
-        f"Validated {len(published)} published rule(s) and {len(gold)} gold rule(s)."
-    )
+    for warning in gold_warnings:
+        print(warning)
+    print(f"Validated {len(published)} published rule(s) and {len(gold)} gold rule(s).")
     return 0
 
 

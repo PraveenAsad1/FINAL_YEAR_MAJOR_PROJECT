@@ -119,21 +119,19 @@ def _evaluate_leaf(
     field_notes: dict[str, str],
 ) -> tuple[T, dict[str, Any]]:
     """Evaluate a single Leaf predicate against flat profile values."""
-    if leaf.field in field_notes:
-        return T.UNKNOWN, _trace_entry(
-            leaf,
-            profile_data.get(leaf.field),
-            T.UNKNOWN,
-            note=field_notes[leaf.field],
-        )
-
+    extra_note = field_notes.get(leaf.field)
     if leaf.field not in profile_data or profile_data[leaf.field] is None:
-        return T.UNKNOWN, _trace_entry(leaf, None, T.UNKNOWN)
+        return T.UNKNOWN, _trace_entry(leaf, None, T.UNKNOWN, note=extra_note)
 
     actual = profile_data[leaf.field]
     if leaf.operator in ("in", "not_in"):
-        return _evaluate_membership(leaf, actual)
-    return _evaluate_comparison(leaf, actual)
+        result, entry = _evaluate_membership(leaf, actual)
+    else:
+        result, entry = _evaluate_comparison(leaf, actual)
+
+    if entry["note"] is None and extra_note is not None:
+        entry["note"] = extra_note
+    return result, entry
 
 
 def _evaluate_node(
@@ -190,9 +188,15 @@ def decide(rule: Rule, profile: Profile) -> dict[str, Any]:
         for excl in rule.exclusions
     ]
 
+    manual_review_trace: list[dict[str, Any]] = []
+    manual_review_results = [
+        _evaluate_node(cond, profile_data, field_notes, manual_review_trace)
+        for cond in rule.manual_review_if
+    ]
+
     if eligibility_result == T.FAIL or any(res == T.PASS for res in exclusion_results):
         status = "INELIGIBLE"
-    elif rule.requires_manual_review:
+    elif rule.requires_manual_review or any(res == T.PASS for res in manual_review_results):
         status = "MANUAL_REVIEW"
     elif eligibility_result == T.UNKNOWN or any(res == T.UNKNOWN for res in exclusion_results):
         status = "INSUFFICIENT_INFORMATION"
@@ -205,4 +209,5 @@ def decide(rule: Rule, profile: Profile) -> dict[str, Any]:
         "status": status,
         "eligibility_trace": eligibility_trace,
         "exclusion_trace": exclusion_trace,
+        "manual_review_trace": manual_review_trace,
     }

@@ -19,10 +19,14 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.6",
+    "httpx==0.29.0",
 ]
 ml = [
     "torch==2.15.0",
     "sentence-transformers==6.3.0",
+]
+ingest = [
+    "pymupdf==2.2",
 ]
 
 [tool.setuptools.packages.find]

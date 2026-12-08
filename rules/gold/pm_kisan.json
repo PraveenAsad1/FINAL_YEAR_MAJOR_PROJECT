@@ -1,0 +1,207 @@
+{
+    "scheme_id": "pm_kisan",
+    "scheme_name": "PM-KISAN (Pradhan Mantri Kisan Samman Nidhi)",
+    "policy_version": "2020-03-29",
+    "effective_from": "2020-03-29",
+    "effective_to": null,
+    "jurisdiction": "India",
+    "status": "active",
+    "requires_manual_review": false,
+    "manual_review_if": [
+        {
+            "field": "state",
+            "operator": "in",
+            "value": [
+                "Manipur",
+                "Nagaland",
+                "Jharkhand"
+            ],
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 5,
+                "clause": "5.5.1, 5.5.2, 5.6",
+                "quote": "For identification of bona fide beneficiary under PM-Kisan Scheme in Manipur, the"
+            }
+        }
+    ],
+    "eligibility": {
+        "logic": "AND",
+        "conditions": [
+            {
+                "field": "family_owns_cultivable_land",
+                "operator": "==",
+                "value": true,
+                "source": {
+                    "document_id": "pm_kisan_og_2020",
+                    "page": 2,
+                    "clause": "3",
+                    "quote": "who owns cultivable land as per land records of the concerned"
+                }
+            },
+            {
+                "logic": "OR",
+                "conditions": [
+                    {
+                        "field": "name_in_land_records",
+                        "operator": "==",
+                        "value": true,
+                        "source": {
+                            "document_id": "pm_kisan_og_2020",
+                            "page": 3,
+                            "clause": "5.1",
+                            "quote": "The benefit shall be paid to only those farmers’ families whose names are"
+                        }
+                    },
+                    {
+                        "field": "state",
+                        "operator": "in",
+                        "value": [
+                            "Manipur",
+                            "Nagaland",
+                            "Jharkhand"
+                        ],
+                        "source": {
+                            "document_id": "pm_kisan_og_2020",
+                            "page": 3,
+                            "clause": "5.1",
+                            "quote": "entered into the land records. Exception has, however, been made for North-East"
+                        }
+                    }
+                ]
+            },
+            {
+                "logic": "OR",
+                "conditions": [
+                    {
+                        "field": "owned_land_on_2019_02_01",
+                        "operator": "==",
+                        "value": true,
+                        "source": {
+                            "document_id": "pm_kisan_og_2020",
+                            "page": 4,
+                            "clause": "5.3.3(ii)",
+                            "quote": "he / she was not the land owner as on 01.02.2019"
+                        }
+                    },
+                    {
+                        "field": "land_acquired_by_succession",
+                        "operator": "==",
+                        "value": true,
+                        "source": {
+                            "document_id": "pm_kisan_og_2020",
+                            "page": 4,
+                            "clause": "5.3.3(i)",
+                            "quote": "Transfer of ownership due to inheritance resulting out of death of the land"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "exclusions": [
+        {
+            "field": "is_institutional_landholder",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 2,
+                "clause": "4.1(a)",
+                "quote": "All Institutional Land holders"
+            }
+        },
+        {
+            "field": "family_has_constitutional_post_holder",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 2,
+                "clause": "4.1(b)(i)",
+                "quote": "Former and present holders of constitutional posts"
+            }
+        },
+        {
+            "field": "family_has_minister_legislator_mayor_or_district_panchayat_chair",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 2,
+                "clause": "4.1(b)(ii)",
+                "quote": "Former and present Ministers / State Ministers and former / present Members of"
+            }
+        },
+        {
+            "field": "family_has_govt_employee_or_retiree_non_mts",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 2,
+                "clause": "4.1(b)(iii)",
+                "quote": "All serving or retired officers and employees of Central / State Government"
+            }
+        },
+        {
+            "field": "family_has_pensioner_monthly_pension_gte_10000_non_mts",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 3,
+                "clause": "4.1(b)(iv)",
+                "quote": "All superannuated / retired pensioners whose monthly pension is Rs.10,000/- or"
+            }
+        },
+        {
+            "field": "family_has_income_tax_payer_last_assessment_year",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 3,
+                "clause": "4.1(b)(v)",
+                "quote": "All Persons who paid Income Tax in last assessment year."
+            }
+        },
+        {
+            "field": "family_has_registered_practising_professional",
+            "operator": "==",
+            "value": true,
+            "source": {
+                "document_id": "pm_kisan_og_2020",
+                "page": 3,
+                "clause": "4.1(b)(vi)",
+                "quote": "Professionals like Doctors, Engineers, Lawyers, Chartered Accountants, and"
+            }
+        },
+        {
+            "logic": "AND",
+            "conditions": [
+                {
+                    "field": "is_new_beneficiary",
+                    "operator": "==",
+                    "value": true,
+                    "source": {
+                        "document_id": "pm_kisan_og_2020",
+                        "page": 3,
+                        "clause": "4.1(c)",
+                        "quote": "In case of new beneficiaries being uploaded on the PM-KISAN Portal, all land"
+                    }
+                },
+                {
+                    "field": "is_nri_under_income_tax_act",
+                    "operator": "==",
+                    "value": true,
+                    "source": {
+                        "document_id": "pm_kisan_og_2020",
+                        "page": 3,
+                        "clause": "4.1(c)",
+                        "quote": "In case of new beneficiaries being uploaded on the PM-KISAN Portal, all land"
+                    }
+                }
+            ]
+        }
+    ]
+}
